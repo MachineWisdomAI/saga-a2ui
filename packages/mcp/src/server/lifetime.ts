@@ -189,6 +189,12 @@ export interface RequestLifetime extends BoundedScope {
   disconnect(): void;
   /** The transport finished the response. Clears the deadline; later stages are refused. */
   finish(): void;
+  /**
+   * Ends a still-live request with `cause`. A request that has already ended keeps
+   * that earlier cause. An adapter uses this when a stage lost its race and no
+   * transport will finish the response; `finish` is only a delivered response.
+   */
+  end(cause: LifetimeCause): void;
   /** A streaming response was established: the request deadline stops, each later operation keeps its own bound. */
   releaseRequestBudget(): void;
 }

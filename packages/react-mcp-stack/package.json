@@ -29,7 +29,7 @@
     "@modelcontextprotocol/ext-apps": "2.1.0",
     "@saga-a2ui/components": "1.0.2",
     "@saga-a2ui/core": "1.0.2",
-    "@saga-a2ui/mcp": "1.0.5",
+    "@saga-a2ui/mcp": "1.0.6",
     "@saga-a2ui/react": "1.0.2",
     "zod": "4.6.7"
   },
