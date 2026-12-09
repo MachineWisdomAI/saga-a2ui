@@ -494,6 +494,34 @@ describe('Fetch MCP hosting server construction lifetime', () => {
     expect(failures).toContain('server-factory');
   });
 
+  it('records a construction timeout when the request itself has not already ended', async () => {
+    const factory = deferredFactory();
+    const failures: McpFetchFailureKind[] = [];
+    const app = createMcpFetchApp({
+      allowedHosts: [HOST],
+      allowedOrigins: [HOST],
+      budgets,
+      createServer: (lifetime) => {
+        // The request timer is the usual way this lifetime ends. Drop it so the
+        // construction stage is what loses the race, as it can when that timer
+        // has not run yet. The request must still end as a timeout, not as completed.
+        lifetime.releaseRequestBudget();
+        return factory.createServer(lifetime);
+      },
+      onFailure: (kind) => failures.push(kind),
+    });
+    open.push(app);
+    const response = await answered(app);
+    expect(response).not.toBe(NEVER);
+    if (response === NEVER) return;
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(factory.lifetimes).toHaveLength(1);
+    expect(['operation-timeout', 'request-timeout']).toContain(
+      factory.lifetimes[0]?.cause?.kind,
+    );
+    expect(failures).toContain('server-factory');
+  });
+
   it('closes a server that a late factory result delivers after the request was answered', async () => {
     const factory = deferredFactory();
     const app = createMcpFetchApp({
