@@ -12,6 +12,7 @@ import {
   candidateSummary,
   checkInstalledCombination,
   checkPagePairing,
+  consumerOverrides,
   CARRIED_CASES,
   floorFindings,
   missingCarriedCases,
@@ -47,6 +48,14 @@ afterAll(() => fs.rmSync(work, { recursive: true, force: true }));
 const sha256 = (file: string): string =>
   createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
+it('keeps the consumer Markdown pin on web_core 0.13.0 and closes DOMPurify at 3.5.1', () => {
+  expect(consumerOverrides()).toEqual({
+    '@a2ui/markdown-it': '0.2.1',
+    dompurify: '3.5.1',
+    '@hono/node-server': '2.1.6',
+  });
+});
+
 it('exports unpublished tarballs and npm overrides without requiring built applications', () => {
   const output = path.join(work, 'local-development');
   const result = spawnSync(
@@ -79,7 +88,7 @@ it('exports unpublished tarballs and npm overrides without requiring built appli
   }
   expect(recipe.overrides).toMatchObject({
     '@a2ui/markdown-it': '0.2.1',
-    dompurify: '3.4.17',
+    dompurify: '3.5.1',
     '@hono/node-server': '2.1.6',
   });
   // Packing alone must not claim the installed-application qualification record.

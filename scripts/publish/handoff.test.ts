@@ -24,6 +24,7 @@ import {
 } from './bounded-read.js';
 import { staleness } from './previous.js';
 import { ARCHIVE_FILES, RECORD_FILE, sha256 } from './record.js';
+import { runHandoff, type HandoffRequest } from './handoff.js';
 
 // `saga publish handoff` as a maintainer runs it (CLI5 #68), on the fixture application of harness.ts:
 // prepare a release, begin a handoff for it, record the manual submission, the host's review and the
@@ -2036,6 +2037,44 @@ describe('a handoff event this command would write that it could not read back',
   const bytes = (size: number): Uint8Array => new Uint8Array(size).fill(0x20);
   const nested = (depth: number): Uint8Array =>
     Buffer.from(`${'['.repeat(depth)}${']'.repeat(depth)}`);
+
+  it('refuses authority references that already exceed the first event before it assesses the release or creates a directory', async () => {
+    const cwd = workspace();
+    let assessed = false;
+    let err = '';
+    const request: HandoffRequest = {
+      action: 'begin',
+      handoff: HANDOFF,
+      prepared: 'publication',
+      release: 'saga-publication.json',
+      authorityRefs: Array.from(
+        { length: 40_000 },
+        (_, n) => `ticket-${n} ${'x'.repeat(480)}`,
+      ),
+      reference: undefined,
+      observedAt: undefined,
+      inspected: undefined,
+      state: undefined,
+      host: undefined,
+      evidence: undefined,
+    };
+    const code = await runHandoff(request, {
+      cwd,
+      stdout: () => undefined,
+      stderr: (text) => {
+        err += text;
+      },
+      now: () => new Date(START),
+      reassess: () => {
+        assessed = true;
+        return Promise.reject(new Error('the release was assessed'));
+      },
+    });
+    expect(code).toBe(1);
+    expect(err).toMatch(/larger than 16777216 bytes.*Nothing was recorded/s);
+    expect(assessed).toBe(false);
+    expect(fs.existsSync(path.join(cwd, HANDOFF))).toBe(false);
+  });
 
   it('admits ordinary events, and events exactly at each limit', () => {
     expect(handoffEventRefusal(1, bytes(2000), 0)).toBeUndefined();

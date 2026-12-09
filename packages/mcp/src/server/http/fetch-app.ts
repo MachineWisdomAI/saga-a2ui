@@ -239,7 +239,17 @@ export function createMcpFetchApp(options: McpFetchAppOptions): McpFetchApp {
       } catch (error) {
         // The factory failed or ran out of budget, or its server already carries a different
         // lifetime: nothing will close a server for this lifetime, so it ends here.
-        lifetime.finish();
+        // A stage that lost its race already names the timeout. `finish` would record a
+        // delivered response, which this request never had, and would hide that timeout
+        // when the request timer has not run yet.
+        const abandoned =
+          error instanceof StageFailure
+            ? error.failure
+            : error instanceof SpentLifetime
+              ? error.cause
+              : undefined;
+        if (abandoned === undefined) lifetime.finish();
+        else lifetime.end(abandoned);
         // A stage that ended before the factory started is a refusal, like the check above: the
         // route answers it, and neither the factory nor the handler failed.
         if (error instanceof SpentLifetime) {
