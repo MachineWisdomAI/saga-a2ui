@@ -11,7 +11,9 @@ import {
   MAX_HANDOFF_EVENT_BYTES,
   MAX_HANDOFF_JSON_DEPTH,
   MAX_HANDOFF_RECORD_BYTES,
+  authorityReferencesExceedBeginEvent,
   exceedsJsonDepth,
+  handoffBeginTooLargeMessage,
   handoffEventRefusal,
   readBounded,
 } from './bounded-read.js';
@@ -1145,6 +1147,14 @@ const statDirectory = (directory: string): fs.BigIntStats | undefined => {
  * that assessment byte for byte in the package and in every piece of evidence a later comparison uses.
  */
 async function begin(request: HandoffRequest, io: HandoffIo): Promise<number> {
+  // The references are counted before any other check: a payload that cannot fit in the first
+  // event is refused without scanning it for secrets, assessing the release, or creating a directory.
+  if (authorityReferencesExceedBeginEvent(request.authorityRefs)) {
+    io.stderr(
+      `saga publish handoff begin: ${handoffBeginTooLargeMessage()} Nothing was recorded.\n`,
+    );
+    return EXIT_REFUSED;
+  }
   if (
     !requireOption(io, 'begin', {
       handoff: request.handoff,
