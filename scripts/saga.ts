@@ -7,6 +7,10 @@ import type { StagedDemo } from './build-demo.js';
 import type { ByteBudget } from './maintainer-network.js';
 import type { FetchLike } from '@modelcontextprotocol/client';
 import type { FileBudget } from './publish/bounded-read.js';
+import {
+  handoffBeginArgvExceedsFirstEvent,
+  handoffBeginTooLargeMessage,
+} from './publish/bounded-read.js';
 import type { ValidatorLoad } from './publish/chatgpt.js';
 import type { PluginValidator } from './publish/claude-plugin.js';
 import type { HandoffAction, HandoffRequest } from './publish/handoff.js';
@@ -675,6 +679,14 @@ export async function runCli(
     stdout: (text) => unsafe.stdout(terminalText(text)),
     stderr: (text) => unsafe.stderr(terminalText(text)),
   };
+  // A begin whose authority references already meet the first-event limit is refused before the
+  // argument parser materializes them. The same limit is applied again to a parsed request.
+  if (handoffBeginArgvExceedsFirstEvent(argv)) {
+    environment.stderr(
+      `saga publish handoff begin: ${handoffBeginTooLargeMessage()} Nothing was recorded.\n`,
+    );
+    return EXIT_REFUSED;
+  }
   const command = parseCommandLine(argv);
   switch (command.kind) {
     case 'help':
