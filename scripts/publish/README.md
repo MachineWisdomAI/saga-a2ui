@@ -268,8 +268,9 @@ refused once it holds more than 1000 visible events or more than 2000 entries in
 dot-files. The command applies the same limits to what it writes, before anything is staged or linked: a `begin`
 whose authority references make the first event too large, or an event that would take the record past the
 event count, size, nesting or total limit, is refused with nothing recorded (and a directory `begin` created
-is removed again). A record that already holds 1000 events accepts no further event; begin a new record for
-further work.
+is removed again). Authority references whose text already meets the 16 MiB first-event limit are refused
+before those arguments are parsed and before a directory is created. A record that already holds 1000 events
+accepts no further event; begin a new record for further work.
 
 **Changed inputs invalidate readiness.** Run `prepare` again for the current state, into a new directory,
 and pass it as `--prepared`. It is compared with the pinned release by the rule `--against` uses: the release input,

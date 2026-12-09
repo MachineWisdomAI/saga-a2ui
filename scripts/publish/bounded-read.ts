@@ -138,3 +138,64 @@ export function handoffEventRefusal(
     return `the event would be nested deeper than ${MAX_HANDOFF_JSON_DEPTH} levels`;
   return undefined;
 }
+
+/**
+ * Why a begin cannot be recorded: the authority-reference text alone already meets the first-event
+ * limit, and quoting it into the event only adds bytes. Shown as-is; it names no reference.
+ */
+export function handoffBeginTooLargeMessage(): string {
+  return `the event would be larger than ${MAX_HANDOFF_BEGIN_BYTES} bytes, which is more than a record this command can read back.`;
+}
+
+/**
+ * Whether authority-reference text already meets the first-event limit. Stops at the limit so a
+ * longer list is not measured. A reference is counted after trimming, which is the text that would
+ * be recorded; JSON encoding cannot make that text shorter.
+ */
+export function authorityReferencesExceedBeginEvent(
+  references: readonly string[],
+): boolean {
+  let total = 0;
+  for (const reference of references) {
+    total += reference.trim().length;
+    if (total >= MAX_HANDOFF_BEGIN_BYTES) return true;
+  }
+  return false;
+}
+
+const AUTHORITY_REF = '--authority-ref';
+
+/**
+ * Whether `publish handoff begin` — options after the action, as the command is written — already
+ * carries authority references that {@link authorityReferencesExceedBeginEvent} would refuse.
+ * The scan stops at the limit and does not parse the command, so a payload that cannot be recorded
+ * is refused before the argument parser, the secret scan or the release assessment materialize it.
+ * A different action, a begin whose references still fit, or references after `--` are left to the
+ * ordinary parser.
+ */
+export function handoffBeginArgvExceedsFirstEvent(
+  argv: readonly string[],
+): boolean {
+  if (argv[0] !== 'publish' || argv[1] !== 'handoff' || argv[2] !== 'begin')
+    return false;
+  let total = 0;
+  for (let index = 3; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--') return false;
+    let value: string | undefined;
+    if (arg === AUTHORITY_REF) {
+      const next = index + 1;
+      if (next >= argv.length) return false;
+      value = argv[next];
+      if (value === '--') return false;
+      index = next;
+    } else if (arg.startsWith(`${AUTHORITY_REF}=`)) {
+      value = arg.slice(AUTHORITY_REF.length + 1);
+    } else {
+      continue;
+    }
+    total += value.trim().length;
+    if (total >= MAX_HANDOFF_BEGIN_BYTES) return true;
+  }
+  return false;
+}
