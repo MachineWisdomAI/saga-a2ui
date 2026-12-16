@@ -803,14 +803,20 @@ describe('the installed consumers', () => {
     const card = await buildOf('card');
     const react = await buildOf('react');
     // Same application source, same packed mcp tarball: the bundled servers are byte for byte the same,
-    // whichever renderer the consumer's view uses. (They differ only in the comment that names each scratch directory.)
-    const withoutRegionComments = (file: string) =>
-      fs.readFileSync(file, 'utf8').replace(/^\/\/#(?:end)?region.*$/gm, '');
-    expect(withoutRegionComments(own.server.file)).toBe(
-      withoutRegionComments(card.server.file),
+    // whichever renderer the consumer's view uses. They differ only in the `// <module id>` comment the
+    // bundler writes where each module starts, which names the consumer's scratch directory.
+    const withoutScratchName = (file: string) =>
+      fs
+        .readFileSync(file, 'utf8')
+        .replaceAll(
+          /^\/\/ \S*saga-pack1-test-[A-Za-z0-9]{6}\/consumer-(?:own|card|react)\//gm,
+          '// SCRATCH/',
+        );
+    expect(withoutScratchName(own.server.file)).toBe(
+      withoutScratchName(card.server.file),
     );
-    expect(withoutRegionComments(react.server.file)).toBe(
-      withoutRegionComments(own.server.file),
+    expect(withoutScratchName(react.server.file)).toBe(
+      withoutScratchName(own.server.file),
     );
     for (const one of [own, card, react]) {
       expect(
