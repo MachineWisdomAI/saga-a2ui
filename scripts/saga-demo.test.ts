@@ -161,13 +161,10 @@ describe('the created demonstration', () => {
   });
 
   // The bundle locates the scratch directory it was built in (a path relative to the working
-  // directory) inside its `//#region` comments, so two builds of one revision differ in those comments,
-  // in the digest of that file and nowhere else.
+  // directory) in the `// <module id>` comment it writes where each module starts, so two builds of one
+  // revision differ in those comments, in the digest of that file and nowhere else.
   const withoutScratchName = (text: string): string =>
-    text.replaceAll(
-      /^\/\/#region \S*saga-demo-[A-Za-z0-9]{6}\//gm,
-      '//#region SCRATCH/',
-    );
+    text.replaceAll(/^\/\/ \S*saga-demo-[A-Za-z0-9]{6}\//gm, '// SCRATCH/');
 
   it('is exactly the DEMO1 download: the same files, the same bytes but for the scratch directory the bundle names', () => {
     expect(filesBelow(created)).toEqual(filesBelow(reference));
